@@ -445,7 +445,7 @@
     try {
       const res = await fetch(SUPABASE_URL + 'rest/v1/song_queue', {
         method: 'POST',
-        headers: headers({ 'Content-Type': 'application/json', Prefer: 'return=representation' }),
+        headers: headers({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           song_id: song.id,
           artist: song.a,     // только отображаемое (цензурированное) имя
@@ -464,7 +464,7 @@
         try { const j = JSON.parse(body); msg = j.message || j.error || msg; } catch (_) {}
         toast(msg, 'err');
       } else {
-        const rows = JSON.parse(body);
+        const rows = body ? JSON.parse(body) : [];
         if (rows[0] && rows[0].status === 'blocked') {
           toast('Заказ принят', 'ok');
         } else {
