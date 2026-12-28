@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Живой каталог песен — DackFax</title>
+  <meta name="description" content="Каталог песен и живая очередь заказов для стрима DackFax" />
+  <meta name="theme-color" content="#0e1016" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-top">
+      <div class="brand">
+        <span class="brand-icon">🎸</span>
+        <div>
+          <h1>Каталог песен</h1>
+          <p class="brand-sub">живые заказы для стрима</p>
+        </div>
+        <span class="live-badge"><span class="live-dot"></span>LIVE</span>
+      </div>
+      <a class="backup-btn" href="https://docs.google.com/document/d/1bV_nYYh2VZrrqTcAIlxPZ1BpbJ8128kf1hGR-JMOGQs" target="_blank" rel="noopener noreferrer">
+        📄 Резервный список (Google Docs)
+      </a>
+    </div>
+    <nav class="links-row" aria-label="Ссылки">
+      <a class="link-btn donate" href="https://www.donationalerts.com/r/dackfax" target="_blank" rel="noopener noreferrer">💸 Донат</a>
+      <a class="link-btn" href="https://vk.ru/dackfax" target="_blank" rel="noopener noreferrer">📺 VK Video Live</a>
+      <a class="link-btn" href="https://www.twitch.tv/dackfax" target="_blank" rel="noopener noreferrer">🎮 Twitch</a>
+      <a class="link-btn" href="https://www.youtube.com/c/dackfax" target="_blank" rel="noopener noreferrer">▶ YouTube</a>
+      <a class="link-btn" href="https://t.me/dackfax" target="_blank" rel="noopener noreferrer">✈️ Telegram</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="panel queue-panel" aria-labelledby="queue-title">
+      <div class="panel-head">
+        <h2 id="queue-title">🎵 Очередь заказов</h2>
+        <div class="queue-head-right">
+          <span id="queue-counter" class="counter">0 / 15</span>
+          <span id="connection-status" class="conn-status"></span>
+        </div>
+      </div>
+      <div id="pause-banner" class="pause-banner" hidden>⏸ Приём заказов в очередь временно приостановлен</div>
+      <div class="nickname-row">
+        <label for="viewer-name">Ваш ник для заказа:</label>
+        <input id="viewer-name" type="text" maxlength="40" placeholder="Зритель" autocomplete="nickname" />
+        <button id="save-name" class="mini-btn" type="button">Сохранить</button>
+        <span id="cooldown-timer" class="cooldown-timer" hidden></span>
+      </div>
+      <ol id="queue-list" class="queue-list"></ol>
+      <p id="queue-empty" class="muted">Очередь пока пуста — выберите песню и отправьте заказ 🎸</p>
+    </section>
+
+    <section class="panel catalog-panel" aria-labelledby="catalog-title">
+      <div class="panel-head">
+        <h2 id="catalog-title">📚 Каталог</h2>
+        <div class="head-tools">
+          <span id="search-status" class="search-status"></span>
+          <button id="view-toggle" class="chip" type="button">📋 Компактный список</button>
+        </div>
+      </div>
+
+      <div class="search-row">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input id="search-input" type="search" placeholder="Песня, исполнитель, алиас или строка из текста…" autocomplete="off" />
+          <button id="search-clear" class="clear-btn" type="button" title="Очистить поиск" hidden>✕</button>
+        </div>
+      </div>
+
+      <div class="alphabet" id="alphabet" aria-label="Алфавит"></div>
+
+      <div class="chips" id="filter-chips">
+        <button class="chip" id="chip-new" type="button">🆕 Новинки</button>
+        <button class="chip" id="chip-top" type="button">🏆 Топ-20 заказываемых</button>
+        <button class="chip accent" id="chip-random" type="button">🎲 Случайная песня</button>
+        <button class="chip" id="chip-artist" type="button" hidden></button>
+        <button class="chip subtle" id="chip-reset" type="button" hidden>Сбросить фильтры ✕</button>
+      </div>
+
+      <div class="results-meta"><span id="results-count">Загрузка каталога…</span></div>
+      <div id="song-list" class="song-list"></div>
+      <button id="load-more" class="load-more" type="button" hidden>Показать ещё</button>
+    </section>
+  </main>
+
+  <button id="to-top" class="to-top" type="button" title="Наверх" aria-label="Наверх" hidden>⬆️ Наверх</button>
+  <div id="toast-wrap" class="toast-wrap" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
