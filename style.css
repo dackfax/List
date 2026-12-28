@@ -46,7 +46,7 @@ a { color: inherit; text-decoration: none; }
 }
 
 .brand { display: flex; align-items: center; gap: 12px; }
-.brand-icon { font-size: 32px; filter: drop-shadow(0 0 8px rgba(255, 180, 84, .45)); }
+.brand-icon { width: 42px; height: 42px; flex: none; object-fit: contain; filter: drop-shadow(0 0 8px rgba(255, 180, 84, .45)); }
 .brand h1 { margin: 0; font-size: 22px; letter-spacing: .2px; }
 
 .backup-btn {
