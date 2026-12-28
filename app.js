@@ -1,0 +1,645 @@
+/* Живой каталог песен и очередь заказов — GitHub Pages (без фреймворков) */
+(() => {
+  'use strict';
+
+  const SUPABASE_URL = 'https://nontnlbankobxgzqqcrm.supabase.co';
+  const PUBLISHABLE_KEY = 'sb_publishable_wQcUEG1BbIjmYq_R81EEDQ_9bPl2wa4';
+  const SITE_BASE = 'https://dackfax.github.io/List/';
+  const DEBOUNCE_MS = 150;
+  const BATCH = 120;
+
+  const EN_RU = {
+    q: 'й', w: 'ц', e: 'у', r: 'к', t: 'е', y: 'н', u: 'г', i: 'ш', o: 'щ', p: 'з',
+    '[': 'х', ']': 'ъ', a: 'ф', s: 'ы', d: 'в', f: 'а', g: 'п', h: 'р', j: 'о', k: 'л',
+    l: 'д', ';': 'ж', "'": 'э', z: 'я', x: 'ч', c: 'с', v: 'м', b: 'и', n: 'т', m: 'ь',
+    ',': 'б', '.': 'ю'
+  };
+  const RU_EN = Object.fromEntries(Object.entries(EN_RU).map(([en, ru]) => [ru, en]));
+
+  const $ = (id) => document.getElementById(id);
+  const ui = {
+    queueList: $('queue-list'), queueEmpty: $('queue-empty'), queueCounter: $('queue-counter'),
+    connStatus: $('connection-status'), pauseBanner: $('pause-banner'),
+    viewerName: $('viewer-name'), saveName: $('save-name'), cooldownTimer: $('cooldown-timer'),
+    searchInput: $('search-input'), searchClear: $('search-clear'), searchStatus: $('search-status'),
+    alphabet: $('alphabet'), chipNew: $('chip-new'), chipTop: $('chip-top'),
+    chipRandom: $('chip-random'), chipArtist: $('chip-artist'), chipReset: $('chip-reset'),
+    viewToggle: $('view-toggle'), resultsCount: $('results-count'),
+    songList: $('song-list'), loadMore: $('load-more'), toTop: $('to-top'),
+    toastWrap: $('toast-wrap')
+  };
+
+  const state = {
+    catalog: [],
+    byId: new Map(),
+    lyricsIndex: null,
+    lyricsLoading: false,
+    queue: [],
+    recentSung: new Set(),
+    settings: { is_accepting: true, max_queue_size: 15, max_per_user: 2, user_cooldown_sec: 180, ip_cooldown_sec: 45, repeat_cooldown_min: 90 },
+    topSongs: new Map(),
+    query: '',
+    letter: '',
+    artist: '',
+    onlyNew: false,
+    topOnly: false,
+    compact: localStorage.getItem('dackfax_compact') === '1',
+    visibleLimit: BATCH,
+    clientHash: getOrCreateHash(),
+    viewerName: localStorage.getItem('dackfax_viewer_name') || 'Зритель',
+    lastOwnOrderAt: 0,
+    deepLinkId: parseHash()
+  };
+
+  function getOrCreateHash() {
+    let h = localStorage.getItem('dackfax_client_hash');
+    if (!h) {
+      const bytes = new Uint8Array(16);
+      if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+      else for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+      h = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem('dackfax_client_hash', h);
+    }
+    return h;
+  }
+
+  // Стабильный локальный хэш (используется только если прокси не передал x-forwarded-for)
+  function localIpHash(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(16).padStart(8, '0');
+  }
+
+  function parseHash() {
+    const m = /^#song=([a-f0-9]{10})$/i.exec(location.hash || '');
+    return m ? m[1] : '';
+  }
+
+  function norm(s) {
+    return String(s || '').toLowerCase().replace(/ё/g, 'е');
+  }
+
+  function swapLayout(s) {
+    return Array.from(s, (ch) => {
+      const low = ch.toLowerCase();
+      if (EN_RU[low]) return EN_RU[low];
+      if (RU_EN[low]) return RU_EN[low];
+      return ch;
+    }).join('');
+  }
+
+  function queryCandidates() {
+    const raw = norm(state.query.trim());
+    if (!raw) return [];
+    const swapped = norm(swapLayout(state.query.trim()));
+    return swapped && swapped !== raw ? [raw, swapped] : [raw];
+  }
+
+  function toast(text, kind = '') {
+    const el = document.createElement('div');
+    el.className = 'toast' + (kind ? ' ' + kind : '');
+    el.textContent = text;
+    ui.toastWrap.appendChild(el);
+    setTimeout(() => { el.remove(); }, 4200);
+  }
+
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (_) { /* fallback ниже */ }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;opacity:0;left:-9999px;';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+
+  function headers(extra = {}) {
+    return Object.assign({
+      apikey: PUBLISHABLE_KEY,
+      Authorization: 'Bearer ' + PUBLISHABLE_KEY
+    }, extra);
+  }
+
+  async function sbGet(path, timeoutMs = 6000) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(SUPABASE_URL + path, { headers: headers(), signal: ctrl.signal });
+      const body = await res.text();
+      if (!res.ok) {
+        let msg = 'Ошибка Supabase (' + res.status + ')';
+        try { const j = JSON.parse(body); msg = j.message || j.error || msg; } catch (_) {}
+        throw new Error(msg);
+      }
+      return body ? JSON.parse(body) : [];
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function fetchJsonLocal(path) {
+    const res = await fetch(path, { cache: 'no-cache' });
+    if (!res.ok) throw new Error('Не удалось загрузить ' + path);
+    return res.json();
+  }
+
+  function loadLyricsIndex() {
+    if (state.lyricsIndex || state.lyricsLoading) return;
+    state.lyricsLoading = true;
+    ui.searchStatus.textContent = 'Загрузка индекса текстов…';
+    fetchJsonLocal('lyrics_index.json')
+      .then((idx) => {
+        state.lyricsIndex = idx;
+        ui.searchStatus.textContent = 'Поиск по тексту активен';
+        renderCatalog();
+      })
+      .catch(() => {
+        ui.searchStatus.textContent = 'Поиск по тексту недоступен';
+      })
+      .finally(() => { state.lyricsLoading = false; });
+  }
+
+  function buildAlphabet() {
+    const letters = ['Все', ...'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+    ui.alphabet.textContent = '';
+    for (const ch of letters) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'letter-btn' + (ch === 'Все' ? ' all' : '') + (state.letter === (ch === 'Все' ? '' : ch) ? ' active' : '');
+      btn.textContent = ch;
+      btn.dataset.letter = ch === 'Все' ? '' : ch;
+      btn.addEventListener('click', () => {
+        state.letter = btn.dataset.letter;
+        state.visibleLimit = BATCH;
+        buildAlphabet();
+        renderCatalog();
+      });
+      ui.alphabet.appendChild(btn);
+    }
+  }
+
+  function matchesSong(song, candidates) {
+    if (!candidates.length) return true;
+    if (state.letter) {
+      const first = norm((song.t || '') + ' ' + (song.a || '')).match(/[а-яa-z]/);
+      if (!first || first[0] !== norm(state.letter)) return false;
+    }
+    if (state.artist && song.a !== state.artist) return false;
+    if (state.onlyNew && !song.is_new) return false;
+    if (state.topOnly && !state.topSongs.has(song.id)) return false;
+
+    const lyrics = state.lyricsIndex ? (state.lyricsIndex[song.id] || '') : '';
+    const haystack = norm(song.t + ' ' + song.a + ' ' + (song.kw || '') + ' ' + lyrics);
+    for (const cand of candidates) {
+      const tokens = cand.split(/\s+/).filter(Boolean);
+      for (const tok of tokens) {
+        if (!haystack.includes(tok)) return false;
+      }
+    }
+    return true;
+  }
+
+  function filteredSongs() {
+    const candidates = queryCandidates();
+    return state.catalog.filter((s) => matchesSong(s, candidates));
+  }
+
+  function activeQueueMap() {
+    const map = new Map();
+    state.queue.forEach((row, i) => map.set(row.song_id, Object.assign({ order: i + 1 }, row)));
+    return map;
+  }
+
+  function renderQueue() {
+    const rows = state.queue.slice().sort((a, b) => {
+      if (a.status === 'playing' && b.status !== 'playing') return -1;
+      if (b.status === 'playing' && a.status !== 'playing') return 1;
+      return (a.position || 0) - (b.position || 0) || a.id - b.id;
+    });
+    ui.queueCounter.textContent = rows.length + ' / ' + state.settings.max_queue_size;
+    ui.pauseBanner.hidden = state.settings.is_accepting !== false;
+    ui.queueList.textContent = '';
+    ui.queueEmpty.hidden = rows.length > 0;
+    let ownPosition = null;
+
+    rows.forEach((row, idx) => {
+      const li = document.createElement('li');
+      li.className = 'queue-item' + (row.status === 'playing' ? ' playing' : '') + (row.client_hash === state.clientHash ? ' own' : '');
+      const num = document.createElement('span');
+      num.className = 'queue-num';
+      if (row.status === 'playing') num.textContent = '▶';
+      else {
+        num.textContent = String(row.position || idx + 1);
+        if (row.client_hash === state.clientHash) ownPosition = row.position || idx + 1;
+      }
+      const main = document.createElement('div');
+      main.className = 'queue-main';
+      const song = document.createElement('div');
+      song.className = 'queue-song';
+      song.textContent = (row.is_vip ? '💛 ' : '') + row.title;
+      const artist = document.createElement('div');
+      artist.className = 'queue-artist';
+      artist.textContent = row.artist;
+      main.append(song, artist);
+
+      const meta = document.createElement('div');
+      meta.className = 'queue-meta';
+      if (row.status === 'playing') {
+        const b = document.createElement('span');
+        b.className = 'playing-badge';
+        b.textContent = '▶ Сейчас играет';
+        meta.appendChild(b);
+      }
+      if (row.client_hash === state.clientHash) {
+        const b = document.createElement('span');
+        b.className = 'own-badge';
+        b.textContent = 'Ваш заказ' + (ownPosition ? ' · №' + ownPosition : '');
+        meta.appendChild(b);
+      }
+      const viewer = document.createElement('span');
+      viewer.textContent = '👤 ' + (row.viewer_name || 'Зритель');
+      meta.appendChild(viewer);
+      const time = document.createElement('span');
+      const dt = new Date(row.created_at);
+      time.textContent = isNaN(dt) ? '' : dt.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+      meta.appendChild(time);
+      if (row.note) {
+        const note = document.createElement('span');
+        note.textContent = '📝 ' + row.note;
+        meta.appendChild(note);
+      }
+      li.append(num, main, meta);
+      ui.queueList.appendChild(li);
+    });
+  }
+
+  function updateCooldownDisplay() {
+    const sec = state.settings.user_cooldown_sec || 0;
+    const until = state.lastOwnOrderAt + sec * 1000;
+    const left = Math.ceil((until - Date.now()) / 1000);
+    if (state.lastOwnOrderAt && left > 0) {
+      const mm = String(Math.floor(left / 60)).padStart(2, '0');
+      const ss = String(left % 60).padStart(2, '0');
+      ui.cooldownTimer.hidden = false;
+      ui.cooldownTimer.textContent = 'Следующий заказ через ' + mm + ':' + ss;
+    } else {
+      ui.cooldownTimer.hidden = true;
+    }
+  }
+
+  function renderCatalog() {
+    const active = activeQueueMap();
+    const list = filteredSongs();
+    ui.resultsCount.textContent = 'Найдено: ' + list.length + ' из ' + state.catalog.length;
+    const show = list.slice(0, state.visibleLimit);
+    ui.loadMore.hidden = show.length >= list.length;
+    ui.songList.textContent = '';
+    ui.songList.classList.toggle('compact', state.compact);
+
+    for (const song of show) {
+      const card = document.createElement('article');
+      card.className = 'song-card';
+      card.dataset.songId = song.id;
+
+      const row = document.createElement('div');
+      row.className = 'card-row';
+      const title = document.createElement('span');
+      title.className = 'song-title';
+      title.textContent = song.t;
+      if (song.is_new) {
+        const nb = document.createElement('span');
+        nb.className = 'new-badge';
+        nb.textContent = '🆕';
+        title.appendChild(nb);
+      }
+      const q = active.get(song.id);
+      if (q) {
+        const sb = document.createElement('span');
+        sb.className = 'state-badge queued';
+        sb.textContent = q.status === 'playing' ? '▶ Сейчас играет' : '⏳ Уже в очереди';
+        title.appendChild(sb);
+      } else if (state.recentSung.has(song.id)) {
+        const sb = document.createElement('span');
+        sb.className = 'state-badge sung';
+        sb.textContent = '✅ Недавно пели';
+        title.appendChild(sb);
+      }
+      const artist = document.createElement('button');
+      artist.type = 'button';
+      artist.className = 'song-artist';
+      artist.textContent = song.a;
+      artist.title = 'Показать все песни этого исполнителя';
+      artist.addEventListener('click', () => {
+        state.artist = song.a;
+        state.visibleLimit = BATCH;
+        updateFilterChips();
+        renderCatalog();
+      });
+      row.append(title, artist);
+
+      const actions = document.createElement('div');
+      actions.className = 'card-actions';
+
+      const orderBtn = document.createElement('button');
+      orderBtn.type = 'button';
+      orderBtn.className = 'action-btn primary';
+      orderBtn.textContent = '🎸 В очередь';
+      orderBtn.addEventListener('click', () => sendOrder(song, orderBtn));
+
+      const srBtn = document.createElement('button');
+      srBtn.type = 'button';
+      srBtn.className = 'action-btn';
+      srBtn.textContent = '📋 !sr В чат';
+      srBtn.addEventListener('click', async () => {
+        // Только отображаемые (цензурированные) имя и название; kw никогда не попадает в чат
+        const ok = await copyText('!sr ' + song.a + ' - ' + song.t);
+        if (ok) {
+          srBtn.textContent = 'Скопировано ✓';
+          srBtn.classList.add('copied');
+          setTimeout(() => { srBtn.textContent = '📋 !sr В чат'; srBtn.classList.remove('copied'); }, 1600);
+        } else {
+          toast('Не удалось скопировать — проверьте доступ к буферу обмена', 'err');
+        }
+      });
+
+      const linkBtn = document.createElement('button');
+      linkBtn.type = 'button';
+      linkBtn.className = 'action-btn';
+      linkBtn.textContent = '📤 Ссылка';
+      linkBtn.addEventListener('click', async () => {
+        const ok = await copyText(SITE_BASE + '#song=' + song.id);
+        toast(ok ? 'Ссылка на песню скопирована' : 'Не удалось скопировать ссылку', ok ? 'ok' : 'err');
+      });
+
+      actions.append(orderBtn, srBtn, linkBtn);
+      card.append(row, actions);
+      ui.songList.appendChild(card);
+    }
+
+    if (state.deepLinkId) {
+      const target = ui.songList.querySelector('[data-song-id="' + state.deepLinkId + '"]');
+      if (target) {
+        const id = state.deepLinkId;
+        state.deepLinkId = '';
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.classList.add('deep-highlight');
+        setTimeout(() => target.classList.remove('deep-highlight'), 3500);
+        // Сбросить фильтры, если целевая песня была скрыта
+        if (list.length < state.catalog.length && !list.some((s) => s.id === id)) {
+          resetFilters();
+        }
+      }
+    }
+  }
+
+  function updateFilterChips() {
+    ui.chipNew.classList.toggle('active', state.onlyNew);
+    ui.chipTop.classList.toggle('active', state.topOnly);
+    ui.chipArtist.hidden = !state.artist;
+    ui.chipArtist.textContent = state.artist ? 'Исполнитель: ' + state.artist + ' ✕' : '';
+    const any = !!(state.query || state.letter || state.artist || state.onlyNew || state.topOnly);
+    ui.chipReset.hidden = !any;
+    ui.searchClear.hidden = !state.query;
+    ui.viewToggle.textContent = state.compact ? '🗂 Карточками' : '📋 Компактный список';
+  }
+
+  function resetFilters() {
+    state.query = '';
+    state.letter = '';
+    state.artist = '';
+    state.onlyNew = false;
+    state.topOnly = false;
+    state.visibleLimit = BATCH;
+    ui.searchInput.value = '';
+    buildAlphabet();
+    updateFilterChips();
+    renderCatalog();
+  }
+
+  async function sendOrder(song, btn) {
+    if (state.settings.is_accepting === false) {
+      toast('Приём заказов временно приостановлен', 'err');
+      return;
+    }
+    btn.disabled = true;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 3000);
+    try {
+      const res = await fetch(SUPABASE_URL + 'rest/v1/song_queue', {
+        method: 'POST',
+        headers: headers({ 'Content-Type': 'application/json', Prefer: 'return=representation' }),
+        body: JSON.stringify({
+          song_id: song.id,
+          artist: song.a,     // только отображаемое (цензурированное) имя
+          title: song.t,      // скрытые алиасы NEVER отправляются
+          viewer_name: state.viewerName || 'Зритель',
+          client_hash: state.clientHash,
+          ip_hash: localIpHash(state.clientHash),
+          status: 'queued',
+          position: 0
+        }),
+        signal: ctrl.signal
+      });
+      const body = await res.text();
+      if (!res.ok) {
+        let msg = 'Заказ отклонён (' + res.status + ')';
+        try { const j = JSON.parse(body); msg = j.message || j.error || msg; } catch (_) {}
+        toast(msg, 'err');
+      } else {
+        const rows = JSON.parse(body);
+        if (rows[0] && rows[0].status === 'blocked') {
+          toast('Заказ принят', 'ok');
+        } else {
+          toast('🎸 Заказ принят: ' + song.a + ' — ' + song.t, 'ok');
+          state.lastOwnOrderAt = Date.now();
+          updateCooldownDisplay();
+          await refreshQueue();
+          await refreshOwnOrder();
+        }
+      }
+    } catch (err) {
+      const text = '!sr ' + song.a + ' - ' + song.t;
+      const ok = await copyText(text);
+      toast(ok
+        ? 'Сайт заказов недоступен — скопировано «' + text + '», отправьте в чат.'
+        : 'Сайт заказов недоступен. Отправьте в чат: ' + text, 'err');
+    } finally {
+      clearTimeout(timer);
+      btn.disabled = false;
+    }
+  }
+
+  async function refreshSettings() {
+    try {
+      const rows = await sbGet('rest/v1/queue_settings?select=*&id=eq.1', 4000);
+      if (rows[0]) state.settings = rows[0];
+      ui.connStatus.textContent = '🟢 Онлайн';
+      ui.connStatus.style.color = 'var(--green)';
+    } catch (_) {
+      ui.connStatus.textContent = '🟡 Оффлайн';
+      ui.connStatus.style.color = '#ffd08a';
+    }
+  }
+
+  let lastQueueSig = '';
+
+  async function refreshQueue() {
+    try {
+      const rows = await sbGet('rest/v1/song_queue?select=*&status=in.(queued,playing)&order=position.asc,id.asc', 4000);
+      const sig = rows.map((r) => r.id + ':' + r.status + ':' + r.position).join(',');
+      const changed = sig !== lastQueueSig;
+      lastQueueSig = sig;
+      state.queue = rows;
+      renderQueue();
+      if (changed) renderCatalog();
+    } catch (_) {
+      ui.connStatus.textContent = '🟡 Оффлайн';
+      ui.connStatus.style.color = '#ffd08a';
+    }
+  }
+
+  async function refreshTopAndSung() {
+    try {
+      const top = await sbGet('rest/v1/top_songs?select=song_id,requests&order=requests.desc&limit=20', 5000);
+      state.topSongs = new Map(top.map((r) => [r.song_id, r.requests]));
+    } catch (_) {}
+    const mins = state.settings.repeat_cooldown_min || 0;
+    if (mins > 0) {
+      const since = new Date(Date.now() - mins * 60000).toISOString();
+      try {
+        const sung = await sbGet(
+          'rest/v1/song_queue?select=song_id&status=eq.sung&or=(completed_at.gte.' + since + ',created_at.gte.' + since + ')',
+          5000
+        );
+        state.recentSung = new Set(sung.map((r) => r.song_id));
+      } catch (_) {}
+    } else {
+      state.recentSung = new Set();
+    }
+    renderCatalog();
+  }
+
+  async function refreshOwnOrder() {
+    try {
+      const rows = await sbGet(
+        'rest/v1/song_queue?select=created_at&client_hash=eq.' + encodeURIComponent(state.clientHash) +
+        '&status=neq.blocked&order=created_at.desc&limit=1', 4000
+      );
+      if (rows[0]) state.lastOwnOrderAt = Date.parse(rows[0].created_at) || 0;
+    } catch (_) {}
+    updateCooldownDisplay();
+  }
+
+  function bindUI() {
+    let debounceTimer = null;
+    ui.searchInput.addEventListener('focus', loadLyricsIndex);
+    ui.searchInput.addEventListener('input', () => {
+      state.query = ui.searchInput.value;
+      state.visibleLimit = BATCH;
+      updateFilterChips();
+      loadLyricsIndex();
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => renderCatalog(), DEBOUNCE_MS);
+    });
+    ui.searchClear.addEventListener('click', () => {
+      state.query = '';
+      ui.searchInput.value = '';
+      state.visibleLimit = BATCH;
+      updateFilterChips();
+      renderCatalog();
+      ui.searchInput.focus();
+    });
+    ui.chipNew.addEventListener('click', () => {
+      state.onlyNew = !state.onlyNew;
+      state.visibleLimit = BATCH;
+      updateFilterChips();
+      renderCatalog();
+    });
+    ui.chipTop.addEventListener('click', async () => {
+      state.topOnly = !state.topOnly;
+      state.visibleLimit = BATCH;
+      updateFilterChips();
+      if (state.topOnly && !state.topSongs.size) await refreshTopAndSung();
+      renderCatalog();
+    });
+    ui.chipRandom.addEventListener('click', () => {
+      const list = filteredSongs();
+      if (!list.length) { toast('Нет песен по текущему фильтру', 'err'); return; }
+      const pick = list[Math.floor(Math.random() * list.length)];
+      state.visibleLimit = list.indexOf(pick) + 1;
+      renderCatalog();
+      const el = ui.songList.querySelector('[data-song-id="' + pick.id + '"]');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.add('deep-highlight');
+        setTimeout(() => el.classList.remove('deep-highlight'), 2500);
+      }
+    });
+    ui.chipArtist.addEventListener('click', () => {
+      state.artist = '';
+      state.visibleLimit = BATCH;
+      updateFilterChips();
+      renderCatalog();
+    });
+    ui.chipReset.addEventListener('click', resetFilters);
+    ui.viewToggle.addEventListener('click', () => {
+      state.compact = !state.compact;
+      localStorage.setItem('dackfax_compact', state.compact ? '1' : '0');
+      updateFilterChips();
+      renderCatalog();
+    });
+    ui.loadMore.addEventListener('click', () => {
+      state.visibleLimit += BATCH;
+      renderCatalog();
+    });
+    ui.saveName.addEventListener('click', () => {
+      state.viewerName = ui.viewerName.value.trim() || 'Зритель';
+      localStorage.setItem('dackfax_viewer_name', state.viewerName);
+      toast('Ник сохранён: ' + state.viewerName, 'ok');
+    });
+    ui.viewerName.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') ui.saveName.click();
+    });
+    ui.toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    window.addEventListener('scroll', () => { ui.toTop.hidden = window.scrollY < 350; }, { passive: true });
+    window.addEventListener('hashchange', () => {
+      const id = parseHash();
+      if (id) { state.deepLinkId = id; renderCatalog(); }
+    });
+  }
+
+  async function init() {
+    ui.viewerName.value = state.viewerName;
+    buildAlphabet();
+    updateFilterChips();
+    bindUI();
+    try {
+      state.catalog = await fetchJsonLocal('catalog.json');
+      state.byId = new Map(state.catalog.map((s) => [s.id, s]));
+    } catch (err) {
+      ui.resultsCount.textContent = 'Не удалось загрузить каталог';
+      toast('Ошибка загрузки catalog.json', 'err');
+      return;
+    }
+    renderCatalog();
+    await Promise.all([refreshSettings(), refreshQueue(), refreshOwnOrder(), refreshTopAndSung()]);
+    renderQueue();
+    renderCatalog();
+    setInterval(async () => { await refreshSettings(); await refreshQueue(); }, 3000);
+    setInterval(refreshTopAndSung, 15000);
+    setInterval(updateCooldownDisplay, 1000);
+  }
+
+  init();
+})();
