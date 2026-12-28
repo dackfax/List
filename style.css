@@ -82,13 +82,14 @@ a { color: inherit; text-decoration: none; }
 .backup-btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
-  border-radius: 12px;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 10px;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   color: #1a1206;
+  font-size: 12px;
   font-weight: 700;
-  box-shadow: 0 6px 20px rgba(255, 154, 76, .25);
+  box-shadow: 0 5px 16px rgba(255, 154, 76, .22);
   transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
 }
 
@@ -277,10 +278,11 @@ a { color: inherit; text-decoration: none; }
   border: 0;
   background: none;
   padding: 0;
-  color: var(--muted);
-  font-size: 13px;
+  color: #cbd4e6;
+  font-size: 15px;
+  font-weight: 700;
   cursor: pointer;
-  text-decoration: underline dotted rgba(153, 163, 184, .5);
+  text-decoration: underline dotted rgba(203, 212, 230, .45);
   text-underline-offset: 3px;
 }
 .song-artist:hover { color: var(--accent); }
@@ -310,7 +312,8 @@ a { color: inherit; text-decoration: none; }
 .song-list.compact { gap: 4px; }
 .song-list.compact .song-card { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; }
 .song-list.compact .card-row { flex: 1; min-width: 180px; gap: 4px; }
-.song-list.compact .song-title { font-size: 13px; }
+.song-list.compact .song-title,
+.song-list.compact .song-artist { font-size: 13px; }
 .song-list.compact .card-actions { margin-top: 0; }
 .song-list.compact .action-btn { padding: 4px 8px; font-size: 11px; }
 
