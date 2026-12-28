@@ -22,7 +22,7 @@
     connStatus: $('connection-status'), pauseBanner: $('pause-banner'),
     viewerName: $('viewer-name'), saveName: $('save-name'), cooldownTimer: $('cooldown-timer'),
     searchInput: $('search-input'), searchClear: $('search-clear'), searchStatus: $('search-status'),
-    alphabet: $('alphabet'), chipNew: $('chip-new'), chipTop: $('chip-top'),
+    chipNew: $('chip-new'), chipTop: $('chip-top'),
     chipRandom: $('chip-random'), chipArtist: $('chip-artist'), chipReset: $('chip-reset'),
     viewToggle: $('view-toggle'), resultsCount: $('results-count'),
     songList: $('song-list'), loadMore: $('load-more'), toTop: $('to-top'),
@@ -39,7 +39,6 @@
     settings: { is_accepting: true, max_queue_size: 15, max_per_user: 2, user_cooldown_sec: 180, ip_cooldown_sec: 45, repeat_cooldown_min: 90 },
     topSongs: new Map(),
     query: '',
-    letter: '',
     artist: '',
     onlyNew: false,
     topOnly: false,
@@ -179,34 +178,11 @@
       .finally(() => { state.lyricsLoading = false; });
   }
 
-  function buildAlphabet() {
-    const letters = ['Все', ...'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
-    ui.alphabet.textContent = '';
-    for (const ch of letters) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'letter-btn' + (ch === 'Все' ? ' all' : '') + (state.letter === (ch === 'Все' ? '' : ch) ? ' active' : '');
-      btn.textContent = ch;
-      btn.dataset.letter = ch === 'Все' ? '' : ch;
-      btn.addEventListener('click', () => {
-        state.letter = btn.dataset.letter;
-        state.visibleLimit = BATCH;
-        buildAlphabet();
-        renderCatalog();
-      });
-      ui.alphabet.appendChild(btn);
-    }
-  }
-
   function matchesSong(song, candidates) {
-    if (!candidates.length) return true;
-    if (state.letter) {
-      const first = norm((song.t || '') + ' ' + (song.a || '')).match(/[а-яa-z]/);
-      if (!first || first[0] !== norm(state.letter)) return false;
-    }
     if (state.artist && song.a !== state.artist) return false;
     if (state.onlyNew && !song.is_new) return false;
     if (state.topOnly && !state.topSongs.has(song.id)) return false;
+    if (!candidates.length) return true;
 
     const lyrics = state.lyricsIndex ? (state.lyricsIndex[song.id] || '') : '';
     const haystack = norm(song.t + ' ' + song.a + ' ' + (song.kw || '') + ' ' + lyrics);
@@ -348,6 +324,8 @@
       artist.textContent = song.a;
       artist.title = 'Показать все песни этого исполнителя';
       artist.addEventListener('click', () => {
+        state.query = '';
+        ui.searchInput.value = '';
         state.artist = song.a;
         state.visibleLimit = BATCH;
         updateFilterChips();
@@ -415,7 +393,7 @@
     ui.chipTop.classList.toggle('active', state.topOnly);
     ui.chipArtist.hidden = !state.artist;
     ui.chipArtist.textContent = state.artist ? 'Исполнитель: ' + state.artist + ' ✕' : '';
-    const any = !!(state.query || state.letter || state.artist || state.onlyNew || state.topOnly);
+    const any = !!(state.query || state.artist || state.onlyNew || state.topOnly);
     ui.chipReset.hidden = !any;
     ui.searchClear.hidden = !state.query;
     ui.viewToggle.textContent = state.compact ? '🗂 Карточками' : '📋 Компактный список';
@@ -423,13 +401,11 @@
 
   function resetFilters() {
     state.query = '';
-    state.letter = '';
     state.artist = '';
     state.onlyNew = false;
     state.topOnly = false;
     state.visibleLimit = BATCH;
     ui.searchInput.value = '';
-    buildAlphabet();
     updateFilterChips();
     renderCatalog();
   }
@@ -628,7 +604,6 @@
 
   async function init() {
     ui.viewerName.value = state.viewerName;
-    buildAlphabet();
     updateFilterChips();
     bindUI();
     try {
