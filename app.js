@@ -171,7 +171,7 @@
     if (state.lyricsIndex || state.lyricsLoading) return;
     state.lyricsLoading = true;
     ui.searchStatus.textContent = 'Загрузка индекса текстов…';
-    fetchJsonLocal('lyrics_index.json')
+    return fetchJsonLocal('lyrics_index.json')
       .then((idx) => {
         state.lyricsIndex = idx;
         ui.searchStatus.textContent = 'Поиск по тексту активен';
