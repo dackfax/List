@@ -154,6 +154,15 @@
     return res.json();
   }
 
+  function shuffle(list) {
+    const arr = list.slice();
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
   function loadLyricsIndex() {
     if (state.lyricsIndex || state.lyricsLoading) return;
     state.lyricsLoading = true;
@@ -623,7 +632,7 @@
     updateFilterChips();
     bindUI();
     try {
-      state.catalog = await fetchJsonLocal('catalog.json');
+      state.catalog = shuffle(await fetchJsonLocal('catalog.json'));
       state.byId = new Map(state.catalog.map((s) => [s.id, s]));
     } catch (err) {
       ui.resultsCount.textContent = 'Не удалось загрузить каталог';
