@@ -203,11 +203,9 @@
     const haystack = norm(song.t + ' ' + song.a + ' ' + (song.kw || '') + ' ' + lyrics);
     for (const cand of candidates) {
       const tokens = cand.split(/\s+/).filter(Boolean);
-      for (const tok of tokens) {
-        if (!haystack.includes(tok)) return false;
-      }
+      if (tokens.length && tokens.every((tok) => haystack.includes(tok))) return true;
     }
-    return true;
+    return false;
   }
 
   function filteredSongs() {
