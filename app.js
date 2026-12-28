@@ -7,6 +7,7 @@
   const SITE_BASE = 'https://dackfax.github.io/List/';
   const DEBOUNCE_MS = 150;
   const BATCH = 120;
+  const HIGHLIGHT_MS = 9000;
 
   const EN_RU = {
     q: 'й', w: 'ц', e: 'у', r: 'к', t: 'е', y: 'н', u: 'г', i: 'ш', o: 'щ', p: 'з',
@@ -26,7 +27,9 @@
     chipRandom: $('chip-random'), chipArtist: $('chip-artist'), chipReset: $('chip-reset'),
     viewToggle: $('view-toggle'), resultsCount: $('results-count'),
     songList: $('song-list'), loadMore: $('load-more'), toTop: $('to-top'),
-    toastWrap: $('toast-wrap')
+    toastWrap: $('toast-wrap'),
+    lyricsModal: $('lyrics-modal'), lyricsTitle: $('lyrics-title'),
+    lyricsArtist: $('lyrics-artist'), lyricsBody: $('lyrics-body'), lyricsClose: $('lyrics-close')
   };
 
   const state = {
@@ -47,7 +50,9 @@
     clientHash: getOrCreateHash(),
     viewerName: localStorage.getItem('dackfax_viewer_name') || 'Зритель',
     lastOwnOrderAt: 0,
-    deepLinkId: parseHash()
+    deepLinkId: parseHash(),
+    highlightId: '',
+    highlightTimer: null
   };
 
   function getOrCreateHash() {
@@ -176,6 +181,46 @@
         ui.searchStatus.textContent = 'Поиск по тексту недоступен';
       })
       .finally(() => { state.lyricsLoading = false; });
+  }
+
+  function highlightSong(id, scroll = true) {
+    state.highlightId = id;
+    clearTimeout(state.highlightTimer);
+    state.highlightTimer = setTimeout(() => {
+      state.highlightId = '';
+      const el = ui.songList.querySelector('[data-song-id="' + id + '"]');
+      if (el) el.classList.remove('deep-highlight');
+    }, HIGHLIGHT_MS);
+    const el = ui.songList.querySelector('[data-song-id="' + id + '"]');
+    if (el) {
+      if (scroll) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('deep-highlight');
+    }
+  }
+
+  function openLyrics(song) {
+    ui.lyricsTitle.textContent = song.t;
+    ui.lyricsArtist.textContent = song.a;
+    ui.lyricsBody.textContent = 'Загрузка текста…';
+    ui.lyricsModal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    ui.lyricsClose.focus();
+    const show = () => {
+      if (ui.lyricsModal.hidden) return;
+      const text = state.lyricsIndex ? state.lyricsIndex[song.id] : '';
+      ui.lyricsBody.textContent = text || 'Текст песни не найден';
+      ui.lyricsBody.scrollTop = 0;
+    };
+    if (state.lyricsIndex) {
+      show();
+    } else {
+      loadLyricsIndex().then(show);
+    }
+  }
+
+  function closeLyrics() {
+    ui.lyricsModal.hidden = true;
+    document.body.style.overflow = '';
   }
 
   function matchesSong(song, candidates) {
@@ -367,24 +412,30 @@
         toast(ok ? 'Ссылка на песню скопирована' : 'Не удалось скопировать ссылку', ok ? 'ok' : 'err');
       });
 
-      actions.append(orderBtn, srBtn, linkBtn);
+      const lyricsBtn = document.createElement('button');
+      lyricsBtn.type = 'button';
+      lyricsBtn.className = 'action-btn';
+      lyricsBtn.textContent = 'Текст';
+      lyricsBtn.addEventListener('click', () => openLyrics(song));
+
+      actions.append(orderBtn, srBtn, linkBtn, lyricsBtn);
       card.append(row, actions);
       ui.songList.appendChild(card);
     }
 
+    if (state.highlightId) {
+      const marked = ui.songList.querySelector('[data-song-id="' + state.highlightId + '"]');
+      if (marked) marked.classList.add('deep-highlight');
+    }
+
     if (state.deepLinkId) {
-      const target = ui.songList.querySelector('[data-song-id="' + state.deepLinkId + '"]');
-      if (target) {
-        const id = state.deepLinkId;
-        state.deepLinkId = '';
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        target.classList.add('deep-highlight');
-        setTimeout(() => target.classList.remove('deep-highlight'), 3500);
-        // Сбросить фильтры, если целевая песня была скрыта
-        if (list.length < state.catalog.length && !list.some((s) => s.id === id)) {
-          resetFilters();
-        }
+      const id = state.deepLinkId;
+      state.deepLinkId = '';
+      // Сбросить фильтры, если целевая песня была скрыта
+      if (list.length < state.catalog.length && !list.some((s) => s.id === id)) {
+        resetFilters();
       }
+      highlightSong(id);
     }
   }
 
@@ -470,8 +521,7 @@
       ui.connStatus.textContent = '🟢 Онлайн';
       ui.connStatus.style.color = 'var(--green)';
     } catch (_) {
-      ui.connStatus.textContent = '🟡 Оффлайн';
-      ui.connStatus.style.color = '#ffd08a';
+      ui.connStatus.textContent = '';
     }
   }
 
@@ -487,8 +537,7 @@
       renderQueue();
       if (changed) renderCatalog();
     } catch (_) {
-      ui.connStatus.textContent = '🟡 Оффлайн';
-      ui.connStatus.style.color = '#ffd08a';
+      ui.connStatus.textContent = '';
     }
   }
 
@@ -562,12 +611,7 @@
       const pick = list[Math.floor(Math.random() * list.length)];
       state.visibleLimit = list.indexOf(pick) + 1;
       renderCatalog();
-      const el = ui.songList.querySelector('[data-song-id="' + pick.id + '"]');
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        el.classList.add('deep-highlight');
-        setTimeout(() => el.classList.remove('deep-highlight'), 2500);
-      }
+      highlightSong(pick.id);
     });
     ui.chipArtist.addEventListener('click', () => {
       state.artist = '';
@@ -593,6 +637,13 @@
     });
     ui.viewerName.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') ui.saveName.click();
+    });
+    ui.lyricsClose.addEventListener('click', closeLyrics);
+    ui.lyricsModal.addEventListener('click', (e) => {
+      if (e.target.dataset.close) closeLyrics();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !ui.lyricsModal.hidden) closeLyrics();
     });
     ui.toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
     window.addEventListener('scroll', () => { ui.toTop.hidden = window.scrollY < 350; }, { passive: true });
