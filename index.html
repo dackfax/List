@@ -33,7 +33,7 @@
   <main class="container">
     <section class="panel queue-panel" aria-labelledby="queue-title">
       <div class="panel-head">
-        <h2 id="queue-title">🎵 Очередь заказов</h2>
+        <h2 id="queue-title">🎵 Очередь</h2>
         <div class="queue-head-right">
           <span id="queue-counter" class="counter">0 / 15</span>
           <span id="connection-status" class="conn-status"></span>
@@ -41,13 +41,13 @@
       </div>
       <div id="pause-banner" class="pause-banner" hidden>⏸ Приём заказов в очередь временно приостановлен</div>
       <div class="nickname-row">
-        <label for="viewer-name">Ваш ник для заказа:</label>
+        <label for="viewer-name">Ваше имя\ник:</label>
         <input id="viewer-name" type="text" maxlength="40" placeholder="Зритель" autocomplete="nickname" />
         <button id="save-name" class="mini-btn" type="button">Сохранить</button>
         <span id="cooldown-timer" class="cooldown-timer" hidden></span>
       </div>
       <ol id="queue-list" class="queue-list"></ol>
-      <p id="queue-empty" class="muted">Очередь пока пуста — выберите песню и отправьте заказ 🎸</p>
+      <p id="queue-empty" class="muted">Очередь ♪ пуста</p>
     </section>
 
     <section class="panel catalog-panel" aria-labelledby="catalog-title">
@@ -83,6 +83,20 @@
 
   <button id="to-top" class="to-top" type="button" title="Наверх" aria-label="Наверх" hidden>⬆️ Наверх</button>
   <div id="toast-wrap" class="toast-wrap" aria-live="polite"></div>
+
+  <div id="lyrics-modal" class="modal" hidden>
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="lyrics-title">
+      <div class="modal-head">
+        <div>
+          <h3 id="lyrics-title"></h3>
+          <p id="lyrics-artist" class="modal-sub"></p>
+        </div>
+        <button id="lyrics-close" class="modal-close" type="button" aria-label="Закрыть">✕</button>
+      </div>
+      <div id="lyrics-body" class="modal-body"></div>
+    </div>
+  </div>
 
   <script src="app.js"></script>
 </body>
