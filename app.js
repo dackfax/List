@@ -568,6 +568,12 @@
     updateCooldownDisplay();
   }
 
+  function loadMoreSongs() {
+    if (state.visibleLimit >= filteredSongs().length) return;
+    state.visibleLimit += BATCH;
+    renderCatalog();
+  }
+
   function bindUI() {
     let debounceTimer = null;
     ui.searchInput.addEventListener('focus', loadLyricsIndex);
@@ -621,10 +627,19 @@
       updateFilterChips();
       renderCatalog();
     });
-    ui.loadMore.addEventListener('click', () => {
-      state.visibleLimit += BATCH;
-      renderCatalog();
-    });
+    ui.loadMore.addEventListener('click', loadMoreSongs);
+    if ('IntersectionObserver' in window) {
+      const moreObserver = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) loadMoreSongs();
+      }, { rootMargin: '600px 0px' });
+      moreObserver.observe(ui.loadMore);
+    } else {
+      window.addEventListener('scroll', () => {
+        if (!ui.loadMore.hidden && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 600) {
+          loadMoreSongs();
+        }
+      }, { passive: true });
+    }
     ui.saveName.addEventListener('click', () => {
       state.viewerName = ui.viewerName.value.trim() || 'Имя';
       localStorage.setItem('dackfax_viewer_name', state.viewerName);
