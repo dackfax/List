@@ -8,6 +8,9 @@
   const DEBOUNCE_MS = 150;
   const BATCH = 120;
   const HIGHLIGHT_MS = 9000;
+  const QUEUE_ACTIVE_MS = 3000;
+  const QUEUE_EMPTY_MS = 30000;
+  const TOP_POLL_MS = 60000;
 
   const EN_RU = {
     q: 'й', w: 'ц', e: 'у', r: 'к', t: 'е', y: 'н', u: 'г', i: 'ш', o: 'щ', p: 'з',
@@ -495,6 +498,8 @@
           updateCooldownDisplay();
           await refreshQueue();
           await refreshOwnOrder();
+          await refreshTopAndSung();
+          scheduleQueuePoll();
         }
       }
     } catch (err) {
@@ -657,12 +662,69 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !ui.lyricsModal.hidden) closeLyrics();
     });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        stopBackgroundPolls();
+      } else {
+        pollQueueTick().then(() => {
+          scheduleQueuePoll();
+          scheduleTopPoll();
+          if (state.topSongs.size || state.queue.length) refreshTopAndSung();
+        });
+      }
+    });
     ui.toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
     window.addEventListener('scroll', () => { ui.toTop.hidden = window.scrollY < 350; }, { passive: true });
     window.addEventListener('hashchange', () => {
       const id = parseHash();
       if (id) { state.deepLinkId = id; renderCatalog(); }
     });
+  }
+
+  let queueTimer = null;
+  let topTimer = null;
+
+  function stopBackgroundPolls() {
+    clearTimeout(queueTimer); queueTimer = null;
+    clearTimeout(topTimer); topTimer = null;
+  }
+
+  async function pollQueueTick() {
+    if (document.visibilityState === 'hidden') return;
+    if (!state.queue.length) {
+      // Очереди нет: только лёгкая проверка, появился ли новый заказ
+      try {
+        const probe = await sbGet('rest/v1/song_queue?select=id&status=in.(queued,playing)&limit=1', 4000);
+        if (probe.length) {
+          await refreshSettings();
+          await refreshQueue();
+        }
+      } catch (_) {
+        ui.connStatus.textContent = '';
+      }
+      return;
+    }
+    await refreshSettings();
+    await refreshQueue();
+  }
+
+  function scheduleQueuePoll() {
+    clearTimeout(queueTimer);
+    if (document.visibilityState === 'hidden') return;
+    queueTimer = setTimeout(async () => {
+      await pollQueueTick();
+      scheduleQueuePoll();
+    }, state.queue.length ? QUEUE_ACTIVE_MS : QUEUE_EMPTY_MS);
+  }
+
+  function scheduleTopPoll() {
+    clearTimeout(topTimer);
+    if (document.visibilityState === 'hidden') return;
+    topTimer = setTimeout(async () => {
+      if (document.visibilityState === 'hidden') return;
+      if (state.topSongs.size || state.queue.length) await refreshTopAndSung();
+      scheduleTopPoll();
+    }, TOP_POLL_MS);
   }
 
   async function init() {
@@ -680,9 +742,11 @@
     await Promise.all([refreshSettings(), refreshQueue(), refreshOwnOrder(), refreshTopAndSung()]);
     renderQueue();
     renderCatalog();
-    setInterval(async () => { await refreshSettings(); await refreshQueue(); }, 3000);
-    setInterval(refreshTopAndSung, 15000);
     setInterval(updateCooldownDisplay, 1000);
+    if (document.visibilityState !== 'hidden') {
+      scheduleQueuePoll();
+      scheduleTopPoll();
+    }
   }
 
   init();
