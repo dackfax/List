@@ -610,9 +610,14 @@
       const list = filteredSongs();
       if (!list.length) { toast('Нет песен по текущему фильтру', 'err'); return; }
       const pick = list[Math.floor(Math.random() * list.length)];
-      state.visibleLimit = list.indexOf(pick) + 1;
+      const idx = state.catalog.findIndex((s) => s.id === pick.id);
+      if (idx > 0) {
+        state.catalog.splice(idx, 1);
+        state.catalog.unshift(pick);
+      }
+      state.visibleLimit = Math.max(state.visibleLimit, BATCH);
       renderCatalog();
-      highlightSong(pick.id);
+      highlightSong(pick.id, false);
     });
     ui.chipArtist.addEventListener('click', () => {
       state.artist = '';
