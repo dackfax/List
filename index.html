@@ -42,7 +42,7 @@
       <div id="pause-banner" class="pause-banner" hidden>⏸ Приём заказов в очередь временно приостановлен</div>
       <div class="nickname-row">
         <label for="viewer-name">Ваше имя\ник:</label>
-        <input id="viewer-name" type="text" maxlength="40" placeholder="Зритель" autocomplete="nickname" />
+        <input id="viewer-name" type="text" maxlength="40" placeholder="Имя" autocomplete="nickname" />
         <button id="save-name" class="mini-btn" type="button">Сохранить</button>
         <span id="cooldown-timer" class="cooldown-timer" hidden></span>
       </div>
@@ -50,32 +50,24 @@
       <p id="queue-empty" class="muted">Очередь ♪ пуста</p>
     </section>
 
-    <section class="panel catalog-panel" aria-labelledby="catalog-title">
-      <div class="panel-head">
-        <h2 id="catalog-title">📚 Каталог</h2>
-        <div class="head-tools">
-          <span id="search-status" class="search-status"></span>
-          <button id="view-toggle" class="chip" type="button">📋 Компактный список</button>
-        </div>
-      </div>
-
+    <section class="panel catalog-panel" aria-label="Каталог песен">
       <div class="search-row">
         <div class="search-wrap">
           <span class="search-icon">🔍</span>
-          <input id="search-input" type="search" placeholder="Песня, исполнитель, алиас или строка из текста…" autocomplete="off" />
+          <input id="search-input" type="search" placeholder="Поиск по тексту, исполнителю, названию" autocomplete="off" />
           <button id="search-clear" class="clear-btn" type="button" title="Очистить поиск" hidden>✕</button>
         </div>
       </div>
 
       <div class="chips" id="filter-chips">
         <button class="chip" id="chip-new" type="button">🆕 Новинки</button>
-        <button class="chip" id="chip-top" type="button">🏆 Топ-20 заказываемых</button>
+        <button class="chip" id="chip-top" type="button">🏆 Топ-20</button>
         <button class="chip accent" id="chip-random" type="button">🎲 Случайная песня</button>
         <button class="chip" id="chip-artist" type="button" hidden></button>
         <button class="chip subtle" id="chip-reset" type="button" hidden>Сбросить фильтры ✕</button>
+        <button id="view-toggle" class="chip toggle-view" type="button">📋 Компактный список</button>
       </div>
 
-      <div class="results-meta"><span id="results-count">Загрузка каталога…</span></div>
       <div id="song-list" class="song-list"></div>
       <button id="load-more" class="load-more" type="button" hidden>Показать ещё</button>
     </section>
