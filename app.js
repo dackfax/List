@@ -22,10 +22,10 @@
     queueList: $('queue-list'), queueEmpty: $('queue-empty'), queueCounter: $('queue-counter'),
     connStatus: $('connection-status'), pauseBanner: $('pause-banner'),
     viewerName: $('viewer-name'), saveName: $('save-name'), cooldownTimer: $('cooldown-timer'),
-    searchInput: $('search-input'), searchClear: $('search-clear'), searchStatus: $('search-status'),
+    searchInput: $('search-input'), searchClear: $('search-clear'),
     chipNew: $('chip-new'), chipTop: $('chip-top'),
     chipRandom: $('chip-random'), chipArtist: $('chip-artist'), chipReset: $('chip-reset'),
-    viewToggle: $('view-toggle'), resultsCount: $('results-count'),
+    viewToggle: $('view-toggle'),
     songList: $('song-list'), loadMore: $('load-more'), toTop: $('to-top'),
     toastWrap: $('toast-wrap'),
     lyricsModal: $('lyrics-modal'), lyricsTitle: $('lyrics-title'),
@@ -48,7 +48,7 @@
     compact: localStorage.getItem('dackfax_compact') === '1',
     visibleLimit: BATCH,
     clientHash: getOrCreateHash(),
-    viewerName: localStorage.getItem('dackfax_viewer_name') || 'Зритель',
+    viewerName: localStorage.getItem('dackfax_viewer_name') || 'Имя',
     lastOwnOrderAt: 0,
     deepLinkId: parseHash(),
     highlightId: '',
@@ -170,16 +170,12 @@
   function loadLyricsIndex() {
     if (state.lyricsIndex || state.lyricsLoading) return;
     state.lyricsLoading = true;
-    ui.searchStatus.textContent = 'Загрузка индекса текстов…';
     return fetchJsonLocal('lyrics_index.json')
       .then((idx) => {
         state.lyricsIndex = idx;
-        ui.searchStatus.textContent = 'Поиск по тексту активен';
         renderCatalog();
       })
-      .catch(() => {
-        ui.searchStatus.textContent = 'Поиск по тексту недоступен';
-      })
+      .catch(() => { /* индекс текстов недоступен — поиск по названию/исполнителю работает */ })
       .finally(() => { state.lyricsLoading = false; });
   }
 
@@ -296,7 +292,7 @@
         meta.appendChild(b);
       }
       const viewer = document.createElement('span');
-      viewer.textContent = '👤 ' + (row.viewer_name || 'Зритель');
+      viewer.textContent = '👤 ' + (row.viewer_name || 'Имя');
       meta.appendChild(viewer);
       const time = document.createElement('span');
       const dt = new Date(row.created_at);
@@ -329,7 +325,6 @@
   function renderCatalog() {
     const active = activeQueueMap();
     const list = filteredSongs();
-    ui.resultsCount.textContent = 'Найдено: ' + list.length + ' из ' + state.catalog.length;
     const show = list.slice(0, state.visibleLimit);
     ui.loadMore.hidden = show.length >= list.length;
     ui.songList.textContent = '';
@@ -477,7 +472,7 @@
           song_id: song.id,
           artist: song.a,     // только отображаемое (цензурированное) имя
           title: song.t,      // скрытые алиасы NEVER отправляются
-          viewer_name: state.viewerName || 'Зритель',
+          viewer_name: state.viewerName || 'Имя',
           client_hash: state.clientHash,
           ip_hash: localIpHash(state.clientHash),
           status: 'queued',
@@ -631,7 +626,7 @@
       renderCatalog();
     });
     ui.saveName.addEventListener('click', () => {
-      state.viewerName = ui.viewerName.value.trim() || 'Зритель';
+      state.viewerName = ui.viewerName.value.trim() || 'Имя';
       localStorage.setItem('dackfax_viewer_name', state.viewerName);
       toast('Ник сохранён: ' + state.viewerName, 'ok');
     });
@@ -661,7 +656,6 @@
       state.catalog = shuffle(await fetchJsonLocal('catalog.json'));
       state.byId = new Map(state.catalog.map((s) => [s.id, s]));
     } catch (err) {
-      ui.resultsCount.textContent = 'Не удалось загрузить каталог';
       toast('Ошибка загрузки catalog.json', 'err');
       return;
     }
