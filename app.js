@@ -1,4 +1,4 @@
-/* Живой каталог песен и очередь заказов — GitHub Pages (без фреймворков) */
+﻿/* Живой каталог песен и очередь запросов — GitHub Pages (без фреймворков) */
 (() => {
   'use strict';
 
@@ -291,7 +291,7 @@
       if (row.client_hash === state.clientHash) {
         const b = document.createElement('span');
         b.className = 'own-badge';
-        b.textContent = 'Ваш заказ' + (ownPosition ? ' · №' + ownPosition : '');
+        b.textContent = 'Ваш запрос' + (ownPosition ? ' · №' + ownPosition : '');
         meta.appendChild(b);
       }
       const viewer = document.createElement('span');
@@ -319,7 +319,7 @@
       const mm = String(Math.floor(left / 60)).padStart(2, '0');
       const ss = String(left % 60).padStart(2, '0');
       ui.cooldownTimer.hidden = false;
-      ui.cooldownTimer.textContent = 'Следующий заказ через ' + mm + ':' + ss;
+      ui.cooldownTimer.textContent = 'Повторите запрос через ' + mm + ':' + ss;
     } else {
       ui.cooldownTimer.hidden = true;
     }
@@ -445,7 +445,7 @@
     const any = !!(state.query || state.artist || state.onlyNew || state.topOnly);
     ui.chipReset.hidden = !any;
     ui.searchClear.hidden = !state.query;
-    ui.viewToggle.textContent = state.compact ? '🗂 Карточками' : '📋 Компактный список';
+    ui.viewToggle.textContent = state.compact ? '🗂 Вид карточками' : '📋 Компактный вид';
   }
 
   function resetFilters() {
@@ -461,7 +461,7 @@
 
   async function sendOrder(song, btn) {
     if (state.settings.is_accepting === false) {
-      toast('Приём заказов временно приостановлен', 'err');
+      toast('Приём запросов приостановлен', 'err');
       return;
     }
     btn.disabled = true;
@@ -485,15 +485,15 @@
       });
       const body = await res.text();
       if (!res.ok) {
-        let msg = 'Заказ отклонён (' + res.status + ')';
+        let msg = 'Приём заявок отклонён (' + res.status + ')';
         try { const j = JSON.parse(body); msg = j.message || j.error || msg; } catch (_) {}
         toast(msg, 'err');
       } else {
         const rows = body ? JSON.parse(body) : [];
         if (rows[0] && rows[0].status === 'blocked') {
-          toast('Заказ принят', 'ok');
+          toast('Запрос принят', 'ok');
         } else {
-          toast('🎸 Заказ принят: ' + song.a + ' — ' + song.t, 'ok');
+          toast('🎸 Запрос принят: ' + song.a + ' — ' + song.t, 'ok');
           state.lastOwnOrderAt = Date.now();
           updateCooldownDisplay();
           await refreshQueue();
@@ -506,8 +506,8 @@
       const text = '!sr ' + song.a + ' - ' + song.t;
       const ok = await copyText(text);
       toast(ok
-        ? 'Сайт заказов недоступен — скопировано «' + text + '», отправьте в чат.'
-        : 'Сайт заказов недоступен. Отправьте в чат: ' + text, 'err');
+        ? 'Через сайт не получится. Скопировано «' + text + '», отправьте в чат.'
+        : 'Через сайт не получится. Отправьте в чат: ' + text, 'err');
     } finally {
       clearTimeout(timer);
       btn.disabled = false;
@@ -691,7 +691,7 @@
   async function pollQueueTick() {
     if (document.visibilityState === 'hidden') return;
     if (!state.queue.length) {
-      // Очереди нет: только лёгкая проверка, появился ли новый заказ
+      // Очереди нет: только лёгкая проверка, появился ли новый запрос
       try {
         const probe = await sbGet('rest/v1/song_queue?select=id&status=in.(queued,playing)&limit=1', 4000);
         if (probe.length) {
