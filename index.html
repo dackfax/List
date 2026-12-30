@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Живой каталог песен — DackFax</title>
+  <title>Список песен DackFax</title>
   <meta name="description" content="Каталог песен и живая очередь заказов для стрима DackFax" />
   <meta name="theme-color" content="#0e1016" />
   <link rel="stylesheet" href="style.css" />
@@ -18,7 +18,7 @@
         </div>
       </div>
       <a class="backup-btn" href="https://docs.google.com/document/d/1bV_nYYh2VZrrqTcAIlxPZ1BpbJ8128kf1hGR-JMOGQs" target="_blank" rel="noopener noreferrer">
-        📄 Cписок песен Документом (Google Docs)
+        📄 Cписок песен Google Docs
       </a>
     </div>
     <nav class="links-row" aria-label="Ссылки">
@@ -39,7 +39,7 @@
           <span id="connection-status" class="conn-status"></span>
         </div>
       </div>
-      <div id="pause-banner" class="pause-banner" hidden>⏸ Приём заказов в очередь временно приостановлен</div>
+      <div id="pause-banner" class="pause-banner" hidden>⏸ Приём в очередь временно приостановлен</div>
       <div class="nickname-row">
         <label for="viewer-name">Ваше имя\ник:</label>
         <input id="viewer-name" type="text" maxlength="40" placeholder="Имя" autocomplete="nickname" />
@@ -60,12 +60,12 @@
       </div>
 
       <div class="chips" id="filter-chips">
-        <button class="chip" id="chip-new" type="button">🆕 Новинки</button>
-        <button class="chip" id="chip-top" type="button">🏆 Топ-20</button>
-        <button class="chip accent" id="chip-random" type="button">🎲 Случайная песня</button>
+        <button class="chip" id="chip-new" type="button">🆕 Новые</button>
+        <button class="chip" id="chip-top" type="button">🏆 Топ20</button>
+        <button class="chip accent" id="chip-random" type="button">🎲 Случайная</button>
         <button class="chip" id="chip-artist" type="button" hidden></button>
         <button class="chip subtle" id="chip-reset" type="button" hidden>Сбросить фильтры ✕</button>
-        <button id="view-toggle" class="chip toggle-view" type="button">📋 Компактный список</button>
+        <button id="view-toggle" class="chip toggle-view" type="button">📋 Компактный вид</button>
       </div>
 
       <div id="song-list" class="song-list"></div>
