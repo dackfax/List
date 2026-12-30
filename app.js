@@ -29,7 +29,7 @@
     chipNew: $('chip-new'), chipTop: $('chip-top'),
     chipRandom: $('chip-random'), chipArtist: $('chip-artist'), chipReset: $('chip-reset'),
     viewToggle: $('view-toggle'),
-    songList: $('song-list'), loadMore: $('load-more'), toTop: $('to-top'),
+    songList: $('song-list'), listEnd: $('list-end'), toTop: $('to-top'),
     toastWrap: $('toast-wrap'),
     lyricsModal: $('lyrics-modal'), lyricsTitle: $('lyrics-title'),
     lyricsArtist: $('lyrics-artist'), lyricsBody: $('lyrics-body'), lyricsClose: $('lyrics-close')
@@ -329,7 +329,7 @@
     const active = activeQueueMap();
     const list = filteredSongs();
     const show = list.slice(0, state.visibleLimit);
-    ui.loadMore.hidden = show.length >= list.length;
+    ui.listEnd.hidden = show.length < list.length || list.length === 0;
     ui.songList.textContent = '';
     ui.songList.classList.toggle('compact', state.compact);
 
@@ -637,9 +637,8 @@
       updateFilterChips();
       renderCatalog();
     });
-    ui.loadMore.addEventListener('click', loadMoreSongs);
     const onNearBottom = () => {
-      if (ui.loadMore.hidden) return;
+      if (state.visibleLimit >= filteredSongs().length) return;
       if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 700) {
         loadMoreSongs();
         requestAnimationFrame(onNearBottom);
