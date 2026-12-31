@@ -11,6 +11,7 @@
   const QUEUE_ACTIVE_MS = 3000;
   const QUEUE_EMPTY_MS = 30000;
   const TOP_POLL_MS = 60000;
+  const DEFAULT_NAME = 'Зритель';
 
   const EN_RU = {
     q: 'й', w: 'ц', e: 'у', r: 'к', t: 'е', y: 'н', u: 'г', i: 'ш', o: 'щ', p: 'з',
@@ -22,7 +23,7 @@
 
   const $ = (id) => document.getElementById(id);
   const ui = {
-    queueList: $('queue-list'), queueEmpty: $('queue-empty'), queueCounter: $('queue-counter'),
+    queueList: $('queue-list'), queueCounter: $('queue-counter'),
     connStatus: $('connection-status'), pauseBanner: $('pause-banner'),
     viewerName: $('viewer-name'), saveName: $('save-name'), cooldownTimer: $('cooldown-timer'),
     searchInput: $('search-input'), searchClear: $('search-clear'),
@@ -34,6 +35,8 @@
     lyricsModal: $('lyrics-modal'), lyricsTitle: $('lyrics-title'),
     lyricsArtist: $('lyrics-artist'), lyricsBody: $('lyrics-body'), lyricsClose: $('lyrics-close')
   };
+
+  const DEFAULT_VIEWER_NAME = 'Имя';
 
   const state = {
     catalog: [],
@@ -51,7 +54,10 @@
     compact: localStorage.getItem('dackfax_compact') === '1',
     visibleLimit: BATCH,
     clientHash: getOrCreateHash(),
-    viewerName: localStorage.getItem('dackfax_viewer_name') || 'Имя',
+    viewerName: (() => {
+      const v = (localStorage.getItem('dackfax_viewer_name') || '').trim();
+      return (!v || v === DEFAULT_VIEWER_NAME) ? '' : v;
+    })(),
     lastOwnOrderAt: 0,
     deepLinkId: parseHash(),
     highlightId: '',
@@ -257,7 +263,6 @@
     ui.queueCounter.textContent = rows.length + ' / ' + state.settings.max_queue_size;
     ui.pauseBanner.hidden = state.settings.is_accepting !== false;
     ui.queueList.textContent = '';
-    ui.queueEmpty.hidden = rows.length > 0;
     let ownPosition = null;
 
     rows.forEach((row, idx) => {
@@ -295,7 +300,8 @@
         meta.appendChild(b);
       }
       const viewer = document.createElement('span');
-      viewer.textContent = '👤 ' + (row.viewer_name || 'Имя');
+      const vname = (row.viewer_name || '').trim();
+      viewer.textContent = '👤 ' + ((!vname || vname === DEFAULT_VIEWER_NAME) ? DEFAULT_NAME : vname);
       meta.appendChild(viewer);
       const time = document.createElement('span');
       const dt = new Date(row.created_at);
@@ -475,7 +481,7 @@
           song_id: song.id,
           artist: song.a,     // только отображаемое (цензурированное) имя
           title: song.t,      // скрытые алиасы NEVER отправляются
-          viewer_name: state.viewerName || 'Имя',
+          viewer_name: (state.viewerName || '').trim() || DEFAULT_NAME,
           client_hash: state.clientHash,
           ip_hash: localIpHash(state.clientHash),
           status: 'queued',
@@ -646,10 +652,21 @@
     };
     window.addEventListener('scroll', onNearBottom, { passive: true });
     window.addEventListener('resize', onNearBottom, { passive: true });
+    ui.viewerName.addEventListener('focus', () => {
+      if (ui.viewerName.value.trim() === DEFAULT_VIEWER_NAME) ui.viewerName.value = '';
+    });
+    ui.viewerName.addEventListener('blur', () => {
+      const v = ui.viewerName.value.trim();
+      if (!v || v === DEFAULT_VIEWER_NAME) ui.viewerName.value = '';
+    });
     ui.saveName.addEventListener('click', () => {
-      state.viewerName = ui.viewerName.value.trim() || 'Имя';
-      localStorage.setItem('dackfax_viewer_name', state.viewerName);
-      toast('Ник сохранён: ' + state.viewerName, 'ok');
+      const raw = ui.viewerName.value.trim();
+      const name = (!raw || raw === DEFAULT_VIEWER_NAME) ? '' : raw;
+      state.viewerName = name;
+      if (name) localStorage.setItem('dackfax_viewer_name', name);
+      else localStorage.removeItem('dackfax_viewer_name');
+      ui.viewerName.value = name;
+      toast(name ? ('Ник сохранён: ' + name) : 'Будет отправляться стандартное имя', 'ok');
     });
     ui.viewerName.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') ui.saveName.click();
@@ -727,7 +744,7 @@
   }
 
   async function init() {
-    ui.viewerName.value = state.viewerName;
+    ui.viewerName.value = state.viewerName || '';
     updateFilterChips();
     bindUI();
     try {
