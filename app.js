@@ -296,13 +296,8 @@
       if (row.client_hash === state.clientHash) {
         const b = document.createElement('span');
         b.className = 'own-badge';
-        b.textContent = 'Ваш запрос' + (ownPosition ? ' · №' + ownPosition : '');
+        b.textContent = 'Ваш запрос';
         meta.appendChild(b);
-
-        const time = document.createElement('span');
-        const dt = new Date(row.created_at);
-        time.textContent = isNaN(dt) ? '' : dt.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-        meta.appendChild(time);
       }
       if (row.note) {
         const note = document.createElement('span');
@@ -322,7 +317,7 @@
       const mm = String(Math.floor(left / 60)).padStart(2, '0');
       const ss = String(left % 60).padStart(2, '0');
       ui.cooldownTimer.hidden = false;
-      ui.cooldownTimer.textContent = 'Повторите запрос через ' + mm + ':' + ss;
+      ui.cooldownTimer.textContent = 'Новый запрос доступен через ' + mm + ':' + ss;
     } else {
       ui.cooldownTimer.hidden = true;
     }
