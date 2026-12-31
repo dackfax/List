@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const SUPABASE_URL = 'https://nontnlbankobxgzqqcrm.supabase.co';
+  const SUPABASE_URL = 'https://nontnlbankobxgzqqcrm.supabase.co/';
   const PUBLISHABLE_KEY = 'sb_publishable_wQcUEG1BbIjmYq_R81EEDQ_9bPl2wa4';
   const SITE_BASE = 'https://dackfax.github.io/List/';
   const DEBOUNCE_MS = 150;
