@@ -298,15 +298,12 @@
         b.className = 'own-badge';
         b.textContent = 'Ваш запрос' + (ownPosition ? ' · №' + ownPosition : '');
         meta.appendChild(b);
+
+        const time = document.createElement('span');
+        const dt = new Date(row.created_at);
+        time.textContent = isNaN(dt) ? '' : dt.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+        meta.appendChild(time);
       }
-      const viewer = document.createElement('span');
-      const vname = (row.viewer_name || '').trim();
-      viewer.textContent = '👤 ' + ((!vname || vname === DEFAULT_VIEWER_NAME) ? DEFAULT_NAME : vname);
-      meta.appendChild(viewer);
-      const time = document.createElement('span');
-      const dt = new Date(row.created_at);
-      time.textContent = isNaN(dt) ? '' : dt.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-      meta.appendChild(time);
       if (row.note) {
         const note = document.createElement('span');
         note.textContent = '📝 ' + row.note;
