@@ -303,7 +303,7 @@
           const cancelBtn = document.createElement('button');
           cancelBtn.type = 'button';
           cancelBtn.className = 'queue-cancel-btn';
-          cancelBtn.textContent = '????????';
+          cancelBtn.textContent = 'Отменить';
           cancelBtn.addEventListener('click', () => cancelOwnRequest(row, cancelBtn));
           meta.appendChild(cancelBtn);
         }
@@ -594,11 +594,11 @@
       });
       const body = await res.text();
       if (!res.ok) {
-        let msg = '?? ??????? ???????? ?????? (' + res.status + ')';
+        let msg = 'Не удалось отменить запрос (' + res.status + ')';
         try { const j = JSON.parse(body); msg = j.message || j.error || msg; } catch (_) {}
         toast(msg, 'err');
       } else {
-        toast('?????? ???????: ' + songLabel, 'ok');
+        toast('Запрос отменён: ' + songLabel, 'ok');
         await refreshQueue();
         await refreshOwnOrder();
         await refreshTopAndSung();
@@ -606,7 +606,7 @@
         scheduleQueuePoll();
       }
     } catch (_) {
-      toast('?? ??????? ???????? ??????. ????????? ??????????.', 'err');
+      toast('Не удалось отменить запрос. Проверьте соединение.', 'err');
     } finally {
       clearTimeout(timer);
       btn.disabled = false;
