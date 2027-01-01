@@ -24,7 +24,7 @@
   const $ = (id) => document.getElementById(id);
   const ui = {
     queueList: $('queue-list'), queueCounter: $('queue-counter'),
-    connStatus: $('connection-status'), pauseBanner: $('pause-banner'),
+    pauseBanner: $('pause-banner'),
     viewerName: $('viewer-name'), saveName: $('save-name'), cooldownTimer: $('cooldown-timer'),
     searchInput: $('search-input'), searchClear: $('search-clear'),
     chipNew: $('chip-new'), chipTop: $('chip-top'),
@@ -516,10 +516,8 @@
     try {
       const rows = await sbGet('rest/v1/queue_settings?select=*&id=eq.1', 4000);
       if (rows[0]) state.settings = rows[0];
-      ui.connStatus.textContent = '🟢 Онлайн';
-      ui.connStatus.style.color = 'var(--green)';
     } catch (_) {
-      ui.connStatus.textContent = '';
+      // тихо: сайт продолжит работать с последними настройками
     }
   }
 
@@ -535,7 +533,7 @@
       renderQueue();
       if (changed) renderCatalog();
     } catch (_) {
-      ui.connStatus.textContent = '';
+      // тихо: оставляем последнее состояние очереди
     }
   }
 
@@ -708,7 +706,7 @@
           await refreshQueue();
         }
       } catch (_) {
-        ui.connStatus.textContent = '';
+        // тихо: при следующем цикле попробуем снова
       }
       return;
     }
