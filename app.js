@@ -298,6 +298,15 @@
         b.className = 'own-badge';
         b.textContent = 'Ваш запрос';
         meta.appendChild(b);
+
+        if (row.status === 'queued') {
+          const cancelBtn = document.createElement('button');
+          cancelBtn.type = 'button';
+          cancelBtn.className = 'queue-cancel-btn';
+          cancelBtn.textContent = '????????';
+          cancelBtn.addEventListener('click', () => cancelOwnRequest(row, cancelBtn));
+          meta.appendChild(cancelBtn);
+        }
       }
       if (row.note) {
         const note = document.createElement('span');
@@ -562,11 +571,46 @@
     try {
       const rows = await sbGet(
         'rest/v1/song_queue?select=created_at&client_hash=eq.' + encodeURIComponent(state.clientHash) +
-        '&status=neq.blocked&order=created_at.desc&limit=1', 4000
+        '&status=not.in.(blocked,cancelled)&order=created_at.desc&limit=1', 4000
       );
-      if (rows[0]) state.lastOwnOrderAt = Date.parse(rows[0].created_at) || 0;
+      state.lastOwnOrderAt = rows[0] ? (Date.parse(rows[0].created_at) || 0) : 0;
     } catch (_) {}
     updateCooldownDisplay();
+  }
+
+  async function cancelOwnRequest(row, btn) {
+    if (!row || row.status !== 'queued') return;
+    const songLabel = (row.artist || '') + ' ? ' + (row.title || '');
+    if (!window.confirm('?????? ?? ??????? ?' + songLabel + '? ?')) return;
+    btn.disabled = true;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
+    try {
+      const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/cancel_own_request', {
+        method: 'POST',
+        headers: headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ p_id: row.id, p_client_hash: state.clientHash }),
+        signal: ctrl.signal
+      });
+      const body = await res.text();
+      if (!res.ok) {
+        let msg = '?? ??????? ???????? ?????? (' + res.status + ')';
+        try { const j = JSON.parse(body); msg = j.message || j.error || msg; } catch (_) {}
+        toast(msg, 'err');
+      } else {
+        toast('?????? ???????: ' + songLabel, 'ok');
+        await refreshQueue();
+        await refreshOwnOrder();
+        await refreshTopAndSung();
+        renderCatalog();
+        scheduleQueuePoll();
+      }
+    } catch (_) {
+      toast('?? ??????? ???????? ??????. ????????? ??????????.', 'err');
+    } finally {
+      clearTimeout(timer);
+      btn.disabled = false;
+    }
   }
 
   function loadMoreSongs() {
