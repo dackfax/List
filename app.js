@@ -581,7 +581,7 @@
   async function cancelOwnRequest(row, btn) {
     if (!row || row.status !== 'queued') return;
     const songLabel = (row.artist || '') + ' ? ' + (row.title || '');
-    if (!window.confirm('?????? ?? ??????? ?' + songLabel + '? ?')) return;
+    if (!window.confirm('Убрать из очереди «' + songLabel + '» ?')) return;
     btn.disabled = true;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 5000);
