@@ -1,4 +1,4 @@
-﻿/* Живой каталог песен и очередь запросов — GitHub Pages (без фреймворков) */
+/* Живой каталог песен и очередь запросов — GitHub Pages (без фреймворков) */
 (() => {
   'use strict';
 
@@ -279,7 +279,7 @@
       main.className = 'queue-main';
       const song = document.createElement('div');
       song.className = 'queue-song';
-      song.textContent = (row.is_vip ? '💛 ' : '') + row.title;
+      song.textContent = (row.is_vip ? '? ' : '') + row.title;
       const artist = document.createElement('div');
       artist.className = 'queue-artist';
       artist.textContent = row.artist;
