@@ -164,6 +164,18 @@ a { color: inherit; text-decoration: none; }
 .queue-meta { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
 .queue-meta > span { overflow-wrap: anywhere; word-break: break-word; }
 .own-badge { padding: 2px 8px; border-radius: 999px; background: rgba(96, 165, 250, .18); color: #93c5fd; font-weight: 700; }
+.queue-cancel-btn {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(248, 113, 113, .45);
+  background: rgba(248, 113, 113, .08);
+  color: #fca5a5;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.queue-cancel-btn:hover { background: rgba(248, 113, 113, .18); color: #fecaca; }
+.queue-cancel-btn:disabled { opacity: .55; cursor: default; }
 .playing-badge { padding: 2px 8px; border-radius: 999px; background: rgba(67, 209, 124, .18); color: #86efac; font-weight: 700; }
 .vip-badge { color: var(--accent); font-weight: 800; }
 .muted { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
