@@ -15,7 +15,7 @@
   const DONATE_OPTIONS = [
     { icon: '🌞', num: 1, label: 'DonatePay', url: 'https://new.donatepay.ru/@dackfax' },
     { icon: '🤑', num: 2, label: 'DonationAlerts', url: 'https://www.donationalerts.com/r/dackfax' },
-    { icon: '🖁', num: 3, label: 'СБП', extra: 'Т-банк', value: '+79529705023', tel: '+79529705023' },
+    { icon: '🖁', num: 3, label: 'СБП', extra: 'Т-банк', value: '+79529705023' },
     { icon: '🏦', num: 4, label: 'СбеР', value: '2202-2068-7360-0865' },
     { icon: '🏧', num: 5, label: 'Т-банк', value: '4377-7278-1970-1041' },
     { icon: '🎮', num: 6, label: 'GoodGame', url: 'https://goodgame.ru/DackFaX/support' },
@@ -693,14 +693,6 @@
       btn.textContent = '📋 Скопировать';
       btn.addEventListener('click', () => copyDonateValue(opt.value));
       row.appendChild(btn);
-      if (opt.tel) {
-        const tel = document.createElement('a');
-        tel.className = 'donate-link';
-        tel.href = 'tel:' + opt.tel;
-        tel.title = 'СБП по номеру телефона';
-        tel.textContent = '📞';
-        row.appendChild(tel);
-      }
     }
     return row;
   }
