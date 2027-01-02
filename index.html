@@ -24,7 +24,10 @@
       </a>
     </div>
     <nav class="links-row" aria-label="Ссылки">
-      <a class="link-btn donate" href="https://www.donationalerts.com/r/dackfax" target="_blank" rel="noopener noreferrer">💸 Поддержка</a>
+      <div class="donate-wrap">
+        <button id="donate-btn" class="link-btn donate" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="donate-menu">💸 Поддержка</button>
+        <div id="donate-menu" class="donate-menu" hidden></div>
+      </div>
       <a class="link-btn" href="https://vk.ru/dackfax" target="_blank" rel="noopener noreferrer">📺 Вконтакте</a>
       <a class="link-btn" href="https://www.twitch.tv/dackfax" target="_blank" rel="noopener noreferrer">🎮 Twitch</a>
       <a class="link-btn" href="https://www.youtube.com/c/dackfax" target="_blank" rel="noopener noreferrer">▶ YouTube</a>
@@ -87,6 +90,20 @@
         <button id="lyrics-close" class="modal-close" type="button" aria-label="Закрыть">✕</button>
       </div>
       <div id="lyrics-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="donate-modal" class="modal" hidden>
+    <div class="modal-backdrop" data-donate-close="1"></div>
+    <div class="modal-box donate-modal-box" role="dialog" aria-modal="true" aria-labelledby="donate-title">
+      <div class="modal-head">
+        <div>
+          <h3 id="donate-title">💸 Поддержка DackFax</h3>
+          <p class="modal-sub">Все способы доната</p>
+        </div>
+        <button id="donate-close" class="modal-close" type="button" aria-label="Закрыть">✕</button>
+      </div>
+      <div id="donate-modal-body" class="modal-body donate-body"></div>
     </div>
   </div>
 
