@@ -12,6 +12,17 @@
   const QUEUE_EMPTY_MS = 30000;
   const TOP_POLL_MS = 60000;
   const DEFAULT_NAME = 'Зритель';
+  const DONATE_OPTIONS = [
+    { icon: '🌞', num: 1, label: 'DonatePay', url: 'https://new.donatepay.ru/@dackfax' },
+    { icon: '🤑', num: 2, label: 'DonationAlerts', url: 'https://www.donationalerts.com/r/dackfax' },
+    { icon: '🖁', num: 3, label: 'СБП', extra: 'Т-банк', value: '+79529705023', tel: '+79529705023' },
+    { icon: '🏦', num: 4, label: 'СбеР', value: '2202-2068-7360-0865' },
+    { icon: '🏧', num: 5, label: 'Т-банк', value: '4377-7278-1970-1041' },
+    { icon: '🎮', num: 6, label: 'GoodGame', url: 'https://goodgame.ru/DackFaX/support' },
+    { icon: '🌍', num: 7, label: 'PayPal,ApplePay,Cards-EU,US,CIS,USD/EUR', url: 'https://app.lava.top/dackfax?tabId=donate' },
+    { icon: '🪙', num: 8, label: 'Crypto USDT (TRON,TRC20)', value: 'TLwJNwrPLWYaCEZ3MxWFDw4Lm4UhuBtjwT' }
+  ];
+  const DONATE_NOTE = '🔻 СБЕР,СБП,Т-банк,lava,USDT: без оповещения на экране, пишите в чат, прочитаю.';
 
   const EN_RU = {
     q: 'й', w: 'ц', e: 'у', r: 'к', t: 'е', y: 'н', u: 'г', i: 'ш', o: 'щ', p: 'з',
@@ -619,7 +630,154 @@
     renderCatalog();
   }
 
+  async function copyDonateValue(value) {
+    let ok = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(value);
+        ok = true;
+      }
+    } catch (_) {}
+    if (!ok) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = value;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand('copy');
+        ta.remove();
+      } catch (_) {}
+    }
+    toast(ok ? ('Скопировано: ' + value) : ('Не удалось скопировать: ' + value), ok ? 'ok' : 'err');
+  }
+
+  function donateRow(opt) {
+    const row = document.createElement('div');
+    row.className = 'donate-item';
+
+    const text = document.createElement('div');
+    text.className = 'donate-item-text';
+    text.appendChild(document.createTextNode(opt.icon + ' ' + opt.num + ': '));
+    if (opt.url) {
+      const a = document.createElement('a');
+      a.href = opt.url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = opt.label;
+      text.appendChild(a);
+    } else {
+      const label = document.createElement('span');
+      label.textContent = opt.label + (opt.extra ? ' ' + opt.extra : '') + ': ';
+      text.appendChild(label);
+      const code = document.createElement('span');
+      code.className = 'donate-code';
+      code.textContent = opt.value;
+      text.appendChild(code);
+    }
+    row.appendChild(text);
+
+    if (opt.url) {
+      const link = document.createElement('a');
+      link.className = 'donate-link';
+      link.href = opt.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = '↗ Открыть';
+      row.appendChild(link);
+    } else {
+      const btn = document.createElement('button');
+      btn.className = 'donate-copy';
+      btn.type = 'button';
+      btn.textContent = '📋 Скопировать';
+      btn.addEventListener('click', () => copyDonateValue(opt.value));
+      row.appendChild(btn);
+      if (opt.tel) {
+        const tel = document.createElement('a');
+        tel.className = 'donate-link';
+        tel.href = 'tel:' + opt.tel;
+        tel.title = 'СБП по номеру телефона';
+        tel.textContent = '📞';
+        row.appendChild(tel);
+      }
+    }
+    return row;
+  }
+
+  function renderDonateContent(container) {
+    container.textContent = '';
+    const list = document.createElement('div');
+    list.className = 'donate-list';
+    DONATE_OPTIONS.forEach((opt) => list.appendChild(donateRow(opt)));
+    container.appendChild(list);
+    const note = document.createElement('div');
+    note.className = 'donate-note';
+    note.textContent = DONATE_NOTE;
+    container.appendChild(note);
+  }
+
+  function bindDonate() {
+    const btn = $('donate-btn');
+    const menu = $('donate-menu');
+    const modal = $('donate-modal');
+    const modalBody = $('donate-modal-body');
+    const closeBtn = $('donate-close');
+    if (!btn || !menu || !modal || !modalBody || !closeBtn) return;
+    const wrap = btn.closest('.donate-wrap') || btn.parentElement;
+
+    renderDonateContent(menu);
+    renderDonateContent(modalBody);
+
+    let hoverTimer = null;
+    const canHover = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const openMenu = (delay = 0) => {
+      clearTimeout(hoverTimer);
+      const doOpen = () => {
+        menu.hidden = false;
+        btn.setAttribute('aria-expanded', 'true');
+      };
+      if (delay) hoverTimer = setTimeout(doOpen, delay);
+      else doOpen();
+    };
+    const closeMenu = (delay = 0) => {
+      clearTimeout(hoverTimer);
+      const doClose = () => {
+        menu.hidden = true;
+        btn.setAttribute('aria-expanded', 'false');
+      };
+      if (delay) hoverTimer = setTimeout(doClose, delay);
+      else doClose();
+    };
+    const openModal = () => {
+      closeMenu();
+      modal.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeBtn.focus();
+    };
+    const closeModal = () => {
+      modal.hidden = true;
+      if (ui.lyricsModal.hidden) document.body.style.overflow = '';
+    };
+
+    wrap.addEventListener('mouseenter', () => { if (canHover()) openMenu(120); });
+    wrap.addEventListener('mouseleave', () => { if (canHover()) closeMenu(220); });
+    btn.addEventListener('click', openModal);
+    modal.addEventListener('click', (e) => { if (e.target.dataset.donateClose) closeModal(); });
+    closeBtn.addEventListener('click', closeModal);
+    document.addEventListener('click', (e) => {
+      if (!menu.hidden && !wrap.contains(e.target)) closeMenu();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (!modal.hidden) closeModal();
+      else if (!menu.hidden) closeMenu();
+    });
+    window.addEventListener('scroll', () => closeMenu(), { passive: true });
+  }
+
   function bindUI() {
+    bindDonate();
     let debounceTimer = null;
     ui.searchInput.addEventListener('focus', loadLyricsIndex);
     ui.searchInput.addEventListener('input', () => {
